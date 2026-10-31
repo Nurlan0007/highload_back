@@ -1,0 +1,11 @@
+scenario,protocol,request_bytes,response_bytes
+"GetPost (5 KB)",gRPC,9,5039
+"GetPost (5 KB)",REST,0,5136
+"GetPost (50 KB)",gRPC,9,50041
+"GetPost (50 KB)",REST,0,50137
+"ListAuthorPosts (20 items)",gRPC,4,949
+"ListAuthorPosts (20 items)",REST,0,2954
+"ListComments (20 items)",gRPC,11,993
+"ListComments (20 items)",REST,0,2841
+"AddComment (write)",gRPC,68,9
+"AddComment (write)",REST,54,31

@@ -1,0 +1,62 @@
+syntax = "proto3";
+
+package blog.v1;
+
+option java_package = "kz.blog.proto";
+option java_multiple_files = true;
+option java_outer_classname = "BlogProto";
+
+// The contract between client/gateway and the post+comment services.
+// Mirrors the REST API from the system-design drawing one-to-one.
+service BlogService {
+  rpc CreatePost      (CreatePostRequest)      returns (CreatePostResponse);   // POST /v1/posts
+  rpc GetPost         (GetPostRequest)         returns (Post);                 // GET  /v1/posts/{id}
+  rpc ListAuthorPosts (ListAuthorPostsRequest) returns (ListPostsResponse);    // GET  /v1/authors/{id}/posts
+  rpc AddComment      (AddCommentRequest)      returns (AddCommentResponse);   // POST /v1/posts/{id}/comments
+  rpc ListComments    (ListCommentsRequest)    returns (ListCommentsResponse); // GET  /v1/posts/{id}/comments
+  rpc ListReplies     (ListRepliesRequest)     returns (ListCommentsResponse); // GET  /v1/comments/{id}/replies
+}
+
+// author_id / user_id: in production the gateway fills these from the JWT.
+message CreatePostRequest {
+  string idempotency_key = 1;   // UUID, generated ONCE per logical call
+  int64  author_id       = 2;
+  string title           = 3;
+  string body            = 4;
+}
+message CreatePostResponse { int64 post_id = 1; }
+
+message GetPostRequest { int64 post_id = 1; }
+message Post {
+  int64  post_id       = 1;
+  int64  author_id     = 2;
+  string author        = 3;
+  string title         = 4;
+  string body          = 5;   // empty in feed items (feed returns summaries)
+  int64  published_at  = 6;   // epoch millis
+  int32  comment_count = 7;
+}
+
+message ListAuthorPostsRequest { int64 author_id = 1; int32 limit = 2; string cursor = 3; }
+message ListPostsResponse      { repeated Post items = 1; string next_cursor = 2; }
+
+message AddCommentRequest {
+  string idempotency_key = 1;
+  int64  post_id         = 2;
+  int64  user_id         = 3;
+  string text            = 4;
+  int64  parent_id       = 5;   // 0 = top-level comment
+}
+message AddCommentResponse { int64 comment_id = 1; }
+
+message Comment {
+  int64  comment_id = 1;
+  int64  post_id    = 2;
+  int64  user_id    = 3;
+  int64  parent_id  = 4;
+  string body       = 5;
+  int64  created_at = 6;
+}
+message ListCommentsRequest { int64 post_id    = 1; int32 limit = 2; string cursor = 3; }
+message ListRepliesRequest  { int64 comment_id = 1; int32 limit = 2; string cursor = 3; }
+message ListCommentsResponse { repeated Comment items = 1; string next_cursor = 2; }
