@@ -1,0 +1,397 @@
+Pager usage is off.
+Timing is off.
+SET
+################ 1. GetPost (a post from the middle of the table)
+                                                              QUERY PLAN                                                              
+--------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=0.85..5.29 rows=1 width=600) (actual time=0.041..0.045 rows=1.00 loops=1)
+   Buffers: shared hit=8
+   ->  Index Scan using post_pkey on post p  (cost=0.43..2.65 rows=1 width=589) (actual time=0.019..0.021 rows=1.00 loops=1)
+         Index Cond: (post_id = '7082259251200000'::bigint)
+         Index Searches: 1
+         Buffers: shared hit=4
+   ->  Index Scan using blog_user_pkey on blog_user u  (cost=0.42..2.64 rows=1 width=19) (actual time=0.015..0.015 rows=1.00 loops=1)
+         Index Cond: (user_id = p.author_id)
+         Index Searches: 1
+         Buffers: shared hit=4
+ Planning:
+   Buffers: shared hit=8
+ Planning Time: 0.385 ms
+ Execution Time: 0.099 ms
+(14 rows)
+
+################ 2. ListAuthorPosts, first page, normal author (about 25 posts)
+                                                                          QUERY PLAN                                                                          
+--------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=481684.75..481687.19 rows=21 width=84) (actual time=2957.921..2974.437 rows=21.00 loops=1)
+   Buffers: shared hit=1101 read=453584
+   I/O Timings: shared read=6242.735
+   ->  Gather Merge  (cost=481684.75..481688.12 rows=29 width=84) (actual time=2941.155..2957.665 rows=21.00 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=1101 read=453584
+         I/O Timings: shared read=6242.735
+         ->  Sort  (cost=480684.72..480684.75 rows=12 width=84) (actual time=2877.335..2877.339 rows=8.00 loops=3)
+               Sort Key: p.published_at DESC, p.post_id DESC
+               Sort Method: quicksort  Memory: 26kB
+               Buffers: shared hit=1101 read=453584
+               I/O Timings: shared read=6242.735
+               Worker 0:  Sort Method: quicksort  Memory: 26kB
+               Worker 1:  Sort Method: quicksort  Memory: 25kB
+               ->  Nested Loop  (cost=0.42..480684.51 rows=12 width=84) (actual time=328.915..2876.687 rows=8.33 loops=3)
+                     Buffers: shared hit=1071 read=453584
+                     I/O Timings: shared read=6242.735
+                     ->  Parallel Seq Scan on post p  (cost=0.00..480681.72 rows=12 width=73) (actual time=328.775..2876.492 rows=8.33 loops=3)
+                           Filter: (author_id = 12345)
+                           Rows Removed by Filter: 1666984
+                           Buffers: shared hit=1051 read=453584
+                           I/O Timings: shared read=6242.735
+                     ->  Materialize  (cost=0.42..2.64 rows=1 width=19) (actual time=0.017..0.017 rows=1.00 loops=25)
+                           Storage: Memory  Maximum Storage: 17kB
+                           Buffers: shared hit=20
+                           ->  Index Scan using blog_user_pkey on blog_user u  (cost=0.42..2.64 rows=1 width=19) (actual time=0.122..0.123 rows=1.00 loops=3)
+                                 Index Cond: (user_id = 12345)
+                                 Index Searches: 3
+                                 Buffers: shared hit=20
+ Planning Time: 1.276 ms
+ JIT:
+   Functions: 28
+   Options: Inlining false, Optimization false, Expressions true, Deforming true
+   Timing: Generation 3.158 ms (Deform 1.186 ms), Inlining 0.000 ms, Optimization 4.776 ms, Emission 44.825 ms, Total 52.758 ms
+ Execution Time: 2975.843 ms
+(36 rows)
+
+################ 3. ListAuthorPosts, first page, power author (10 000 posts)
+                                                                          QUERY PLAN                                                                          
+--------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=481851.58..481854.03 rows=21 width=84) (actual time=1431.905..1452.119 rows=21.00 loops=1)
+   Buffers: shared hit=2151 read=452534
+   I/O Timings: shared read=786.328
+   ->  Gather Merge  (cost=481851.58..483035.93 rows=10169 width=84) (actual time=1423.171..1443.381 rows=21.00 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=2151 read=452534
+         I/O Timings: shared read=786.328
+         ->  Sort  (cost=480851.56..480862.15 rows=4237 width=84) (actual time=1362.337..1362.341 rows=15.33 loops=3)
+               Sort Key: p.published_at DESC, p.post_id DESC
+               Sort Method: top-N heapsort  Memory: 30kB
+               Buffers: shared hit=2151 read=452534
+               I/O Timings: shared read=786.328
+               Worker 0:  Sort Method: top-N heapsort  Memory: 30kB
+               Worker 1:  Sort Method: top-N heapsort  Memory: 30kB
+               ->  Nested Loop  (cost=0.42..480737.32 rows=4237 width=84) (actual time=16.831..1351.410 rows=3333.33 loops=3)
+                     Buffers: shared hit=2121 read=452534
+                     I/O Timings: shared read=786.328
+                     ->  Parallel Seq Scan on post p  (cost=0.00..480681.72 rows=4237 width=73) (actual time=16.722..1339.861 rows=3333.33 loops=3)
+                           Filter: (author_id = 3)
+                           Rows Removed by Filter: 1663659
+                           Buffers: shared hit=2101 read=452534
+                           I/O Timings: shared read=786.328
+                     ->  Materialize  (cost=0.42..2.64 rows=1 width=19) (actual time=0.001..0.001 rows=1.00 loops=10000)
+                           Storage: Memory  Maximum Storage: 17kB
+                           Buffers: shared hit=20
+                           ->  Index Scan using blog_user_pkey on blog_user u  (cost=0.42..2.64 rows=1 width=19) (actual time=0.086..0.087 rows=1.00 loops=3)
+                                 Index Cond: (user_id = 3)
+                                 Index Searches: 3
+                                 Buffers: shared hit=20
+ Planning Time: 0.167 ms
+ JIT:
+   Functions: 28
+   Options: Inlining false, Optimization false, Expressions true, Deforming true
+   Timing: Generation 2.988 ms (Deform 1.303 ms), Inlining 0.000 ms, Optimization 1.556 ms, Emission 42.790 ms, Total 47.334 ms
+ Execution Time: 1452.953 ms
+(36 rows)
+
+################ 4a. ListAuthorPosts, page 251 with OFFSET 5000 (power author)
+                                                                    QUERY PLAN                                                                     
+---------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=482583.34..482586.05 rows=21 width=84) (actual time=1636.827..1654.507 rows=21.00 loops=1)
+   Buffers: shared hit=3245 read=451484
+   I/O Timings: shared read=1553.772
+   ->  Nested Loop  (cost=481937.42..483251.10 rows=10169 width=84) (actual time=1616.494..1641.869 rows=5021.00 loops=1)
+         Buffers: shared hit=3245 read=451484
+         I/O Timings: shared read=1553.772
+         ->  Gather Merge  (cost=481937.00..483121.34 rows=10169 width=73) (actual time=1616.032..1637.412 rows=5021.00 loops=1)
+               Workers Planned: 2
+               Workers Launched: 2
+               Buffers: shared hit=3241 read=451484
+               I/O Timings: shared read=1553.772
+               ->  Sort  (cost=480936.97..480947.57 rows=4237 width=73) (actual time=1566.545..1566.702 rows=2039.00 loops=3)
+                     Sort Key: p.published_at DESC, p.post_id DESC
+                     Sort Method: quicksort  Memory: 416kB
+                     Buffers: shared hit=3241 read=451484
+                     I/O Timings: shared read=1553.772
+                     Worker 0:  Sort Method: quicksort  Memory: 387kB
+                     Worker 1:  Sort Method: quicksort  Memory: 423kB
+                     ->  Parallel Seq Scan on post p  (cost=0.00..480681.72 rows=4237 width=73) (actual time=8.624..1551.298 rows=3333.33 loops=3)
+                           Filter: (author_id = 3)
+                           Rows Removed by Filter: 1663659
+                           Buffers: shared hit=3151 read=451484
+                           I/O Timings: shared read=1553.772
+         ->  Materialize  (cost=0.42..2.64 rows=1 width=19) (actual time=0.000..0.000 rows=1.00 loops=5021)
+               Storage: Memory  Maximum Storage: 17kB
+               Buffers: shared hit=4
+               ->  Index Scan using blog_user_pkey on blog_user u  (cost=0.42..2.64 rows=1 width=19) (actual time=0.446..0.448 rows=1.00 loops=1)
+                     Index Cond: (user_id = 3)
+                     Index Searches: 1
+                     Buffers: shared hit=4
+ Planning Time: 0.175 ms
+ JIT:
+   Functions: 20
+   Options: Inlining false, Optimization false, Expressions true, Deforming true
+   Timing: Generation 2.434 ms (Deform 0.872 ms), Inlining 0.000 ms, Optimization 3.281 ms, Emission 28.543 ms, Total 34.258 ms
+ Execution Time: 1655.589 ms
+(36 rows)
+
+################ 4b. ListAuthorPosts, the same page 251 with a KEYSET cursor
+                                                                                 QUERY PLAN                                                                                 
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=492185.66..492188.11 rows=21 width=84) (actual time=1944.558..1965.565 rows=21.00 loops=1)
+   Buffers: shared hit=5301 read=449384
+   I/O Timings: shared read=1163.168
+   ->  Gather Merge  (cost=492185.66..492770.67 rows=5023 width=84) (actual time=1925.427..1946.428 rows=21.00 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=5301 read=449384
+         I/O Timings: shared read=1163.168
+         ->  Sort  (cost=491185.64..491190.87 rows=2093 width=84) (actual time=1855.897..1855.900 rows=14.33 loops=3)
+               Sort Key: p.published_at DESC, p.post_id DESC
+               Sort Method: top-N heapsort  Memory: 30kB
+               Buffers: shared hit=5301 read=449384
+               I/O Timings: shared read=1163.168
+               Worker 0:  Sort Method: top-N heapsort  Memory: 30kB
+               Worker 1:  Sort Method: top-N heapsort  Memory: 30kB
+               ->  Nested Loop  (cost=0.42..491129.21 rows=2093 width=84) (actual time=18.936..1852.042 rows=1666.67 loops=3)
+                     Buffers: shared hit=5271 read=449384
+                     I/O Timings: shared read=1163.168
+                     ->  Parallel Seq Scan on post p  (cost=0.00..491100.41 rows=2093 width=73) (actual time=18.273..1842.419 rows=1666.67 loops=3)
+                           Filter: ((author_id = 3) AND (ROW(published_at, post_id) < ROW('2024-10-16 08:43:20+00'::timestamp with time zone, '7082263347200000'::bigint)))
+                           Rows Removed by Filter: 1665325
+                           Buffers: shared hit=5251 read=449384
+                           I/O Timings: shared read=1163.168
+                     ->  Materialize  (cost=0.42..2.64 rows=1 width=19) (actual time=0.002..0.002 rows=1.00 loops=5000)
+                           Storage: Memory  Maximum Storage: 17kB
+                           Buffers: shared hit=20
+                           ->  Index Scan using blog_user_pkey on blog_user u  (cost=0.42..2.64 rows=1 width=19) (actual time=0.641..0.643 rows=1.00 loops=3)
+                                 Index Cond: (user_id = 3)
+                                 Index Searches: 3
+                                 Buffers: shared hit=20
+ Planning Time: 0.328 ms
+ JIT:
+   Functions: 28
+   Options: Inlining false, Optimization false, Expressions true, Deforming true
+   Timing: Generation 4.892 ms (Deform 1.268 ms), Inlining 0.000 ms, Optimization 5.984 ms, Emission 44.309 ms, Total 55.186 ms
+ Execution Time: 1969.247 ms
+(36 rows)
+
+################ 5. ListComments, first page, normal post (about 3 comments)
+                                                                 QUERY PLAN                                                                 
+--------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=487430.29..487430.34 rows=21 width=88) (actual time=7043.516..7053.298 rows=3.00 loops=1)
+   Buffers: shared hit=1050 read=355156
+   I/O Timings: shared read=17132.489
+   ->  Sort  (cost=487430.29..487430.72 rows=172 width=88) (actual time=7028.342..7038.122 rows=3.00 loops=1)
+         Sort Key: created_at, comment_id
+         Sort Method: quicksort  Memory: 25kB
+         Buffers: shared hit=1050 read=355156
+         I/O Timings: shared read=17132.489
+         ->  Gather  (cost=1000.00..487425.65 rows=172 width=88) (actual time=1030.826..7037.954 rows=3.00 loops=1)
+               Workers Planned: 2
+               Workers Launched: 2
+               Buffers: shared hit=1050 read=355156
+               I/O Timings: shared read=17132.489
+               ->  Parallel Seq Scan on comment  (cost=0.00..486408.45 rows=72 width=88) (actual time=3587.974..6874.149 rows=1.00 loops=3)
+                     Filter: ((parent_id IS NULL) AND (post_id = '7082259251200000'::bigint))
+                     Rows Removed by Filter: 8333771
+                     Buffers: shared hit=1050 read=355156
+                     I/O Timings: shared read=17132.489
+ Planning Time: 6.771 ms
+ JIT:
+   Functions: 7
+   Options: Inlining false, Optimization false, Expressions true, Deforming true
+   Timing: Generation 7.167 ms (Deform 2.115 ms), Inlining 0.000 ms, Optimization 3.643 ms, Emission 25.136 ms, Total 35.946 ms
+ Execution Time: 7059.997 ms
+(24 rows)
+
+################ 6. ListComments, first page, hot post (2 000 comments)
+                                                                QUERY PLAN                                                                 
+-------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=487430.29..487430.34 rows=21 width=88) (actual time=1380.161..1403.564 rows=21.00 loops=1)
+   Buffers: shared hit=2100 read=354106
+   I/O Timings: shared read=169.461
+   ->  Sort  (cost=487430.29..487430.72 rows=172 width=88) (actual time=1371.937..1395.337 rows=21.00 loops=1)
+         Sort Key: created_at, comment_id
+         Sort Method: top-N heapsort  Memory: 27kB
+         Buffers: shared hit=2100 read=354106
+         I/O Timings: shared read=169.461
+         ->  Gather  (cost=1000.00..487425.65 rows=172 width=88) (actual time=1.542..1393.843 rows=2003.00 loops=1)
+               Workers Planned: 2
+               Workers Launched: 2
+               Buffers: shared hit=2100 read=354106
+               I/O Timings: shared read=169.461
+               ->  Parallel Seq Scan on comment  (cost=0.00..486408.45 rows=72 width=88) (actual time=4.235..1340.720 rows=667.67 loops=3)
+                     Filter: ((parent_id IS NULL) AND (post_id = '7184659251200000'::bigint))
+                     Rows Removed by Filter: 8333104
+                     Buffers: shared hit=2100 read=354106
+                     I/O Timings: shared read=169.461
+ Planning Time: 0.105 ms
+ JIT:
+   Functions: 7
+   Options: Inlining false, Optimization false, Expressions true, Deforming true
+   Timing: Generation 1.276 ms (Deform 0.347 ms), Inlining 0.000 ms, Optimization 1.560 ms, Emission 15.704 ms, Total 18.540 ms
+ Execution Time: 1404.183 ms
+(24 rows)
+
+################ 7a. ListComments, page 51 with OFFSET 1000 (hot post)
+                                                                 QUERY PLAN                                                                 
+--------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=487430.73..487430.84 rows=1 width=88) (actual time=1535.437..1552.112 rows=21.00 loops=1)
+   Buffers: shared hit=3242 read=353056
+   I/O Timings: shared read=155.711
+   ->  Gather Merge  (cost=487410.69..487430.73 rows=172 width=88) (actual time=1531.670..1548.524 rows=1021.00 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=3242 read=353056
+         I/O Timings: shared read=155.711
+         ->  Sort  (cost=486410.67..486410.85 rows=72 width=88) (actual time=1477.789..1477.827 rows=548.67 loops=3)
+               Sort Key: created_at, comment_id
+               Sort Method: quicksort  Memory: 188kB
+               Buffers: shared hit=3242 read=353056
+               I/O Timings: shared read=155.711
+               Worker 0:  Sort Method: quicksort  Memory: 92kB
+               Worker 1:  Sort Method: quicksort  Memory: 83kB
+               ->  Parallel Seq Scan on comment  (cost=0.00..486408.45 rows=72 width=88) (actual time=14.157..1474.654 rows=667.67 loops=3)
+                     Filter: ((parent_id IS NULL) AND (post_id = '7184659251200000'::bigint))
+                     Rows Removed by Filter: 8333104
+                     Buffers: shared hit=3150 read=353056
+                     I/O Timings: shared read=155.711
+ Planning Time: 0.105 ms
+ JIT:
+   Functions: 8
+   Options: Inlining false, Optimization false, Expressions true, Deforming true
+   Timing: Generation 1.760 ms (Deform 0.469 ms), Inlining 0.000 ms, Optimization 2.850 ms, Emission 38.603 ms, Total 43.213 ms
+ Execution Time: 1552.533 ms
+(26 rows)
+
+################ 7b. ListComments, the same page 51 with a KEYSET cursor
+                                                                                            QUERY PLAN                                                                                            
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=539489.47..539490.29 rows=7 width=88) (actual time=2310.964..2318.311 rows=21.00 loops=1)
+   Buffers: shared hit=5282 read=350956
+   I/O Timings: shared read=324.818
+   ->  Gather Merge  (cost=539489.47..539490.29 rows=7 width=88) (actual time=1898.468..1905.811 rows=21.00 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=5282 read=350956
+         I/O Timings: shared read=324.818
+         ->  Sort  (cost=538489.45..538489.46 rows=3 width=88) (actual time=1810.196..1810.198 rows=7.33 loops=3)
+               Sort Key: created_at, comment_id
+               Sort Method: top-N heapsort  Memory: 27kB
+               Buffers: shared hit=5282 read=350956
+               I/O Timings: shared read=324.818
+               Worker 0:  Sort Method: quicksort  Memory: 25kB
+               Worker 1:  Sort Method: quicksort  Memory: 25kB
+               ->  Parallel Seq Scan on comment  (cost=0.00..538489.43 rows=3 width=88) (actual time=934.163..1809.309 rows=334.33 loops=3)
+                     Filter: ((parent_id IS NULL) AND (post_id = '7184659251200000'::bigint) AND (ROW(created_at, comment_id) > ROW('2025-08-13 06:23:21+00'::timestamp with time zone, 999001)))
+                     Rows Removed by Filter: 8333437
+                     Buffers: shared hit=5250 read=350956
+                     I/O Timings: shared read=324.818
+ Planning Time: 0.228 ms
+ JIT:
+   Functions: 7
+   Options: Inlining true, Optimization true, Expressions true, Deforming true
+   Timing: Generation 3.991 ms (Deform 0.780 ms), Inlining 797.747 ms, Optimization 222.095 ms, Emission 173.703 ms, Total 1197.536 ms
+ Execution Time: 2319.884 ms
+(26 rows)
+
+################ 8. ListReplies (comment 1 has 10 replies)
+                                                                QUERY PLAN                                                                
+------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=487409.01..487409.02 rows=5 width=88) (actual time=1183.215..1189.289 rows=10.00 loops=1)
+   Buffers: shared hit=7350 read=348856
+   I/O Timings: shared read=71.571
+   ->  Sort  (cost=487409.01..487409.02 rows=5 width=88) (actual time=1181.488..1187.560 rows=10.00 loops=1)
+         Sort Key: created_at, comment_id
+         Sort Method: quicksort  Memory: 26kB
+         Buffers: shared hit=7350 read=348856
+         I/O Timings: shared read=71.571
+         ->  Gather  (cost=1000.00..487408.95 rows=5 width=88) (actual time=929.878..1187.484 rows=10.00 loops=1)
+               Workers Planned: 2
+               Workers Launched: 2
+               Buffers: shared hit=7350 read=348856
+               I/O Timings: shared read=71.571
+               ->  Parallel Seq Scan on comment  (cost=0.00..486408.45 rows=2 width=88) (actual time=868.297..1158.867 rows=3.33 loops=3)
+                     Filter: (parent_id = 1)
+                     Rows Removed by Filter: 8333768
+                     Buffers: shared hit=7350 read=348856
+                     I/O Timings: shared read=71.571
+ Planning Time: 0.070 ms
+ JIT:
+   Functions: 7
+   Options: Inlining false, Optimization false, Expressions true, Deforming true
+   Timing: Generation 0.839 ms (Deform 0.258 ms), Inlining 0.000 ms, Optimization 0.778 ms, Emission 8.720 ms, Total 10.337 ms
+ Execution Time: 1189.530 ms
+(24 rows)
+
+################ 9. AddComment transaction (rolled back, nothing is kept)
+BEGIN
+                                                 QUERY PLAN                                                 
+------------------------------------------------------------------------------------------------------------
+ Insert on idempotency_key  (cost=0.00..0.01 rows=0 width=0) (actual time=14.605..14.606 rows=0.00 loops=1)
+   Conflict Resolution: NOTHING
+   Conflict Arbiter Indexes: idempotency_key_pkey
+   Tuples Inserted: 1
+   Conflicting Tuples: 0
+   Buffers: shared hit=9 read=9 dirtied=4
+   I/O Timings: shared read=8.474
+   ->  Result  (cost=0.00..0.01 rows=1 width=80) (actual time=0.024..0.025 rows=1.00 loops=1)
+ Planning:
+   Buffers: shared hit=21
+ Planning Time: 0.817 ms
+ Execution Time: 15.655 ms
+(12 rows)
+
+                                                        QUERY PLAN                                                        
+--------------------------------------------------------------------------------------------------------------------------
+ Update on post  (cost=0.43..2.65 rows=0 width=0) (actual time=5.400..5.401 rows=0.00 loops=1)
+   Buffers: shared hit=17 read=4 dirtied=1
+   I/O Timings: shared read=2.331
+   ->  Index Scan using post_pkey on post  (cost=0.43..2.65 rows=1 width=10) (actual time=1.258..1.261 rows=1.00 loops=1)
+         Index Cond: (post_id = '7184659251200000'::bigint)
+         Index Searches: 1
+         Buffers: shared hit=2 read=2
+         I/O Timings: shared read=0.975
+ Planning:
+   Buffers: shared hit=3
+ Planning Time: 0.333 ms
+ Execution Time: 8.971 ms
+(12 rows)
+
+                                            QUERY PLAN                                            
+--------------------------------------------------------------------------------------------------
+ Insert on comment  (cost=0.00..0.01 rows=0 width=0) (actual time=2.869..2.870 rows=0.00 loops=1)
+   Buffers: shared hit=5 read=4 dirtied=1
+   I/O Timings: shared read=2.591
+   ->  Result  (cost=0.00..0.01 rows=1 width=72) (actual time=0.002..0.003 rows=1.00 loops=1)
+ Planning Time: 0.037 ms
+ Trigger for constraint comment_post_id_fkey: time=3.642 calls=1
+ Trigger for constraint comment_user_id_fkey: time=1.319 calls=1
+ Trigger for constraint comment_parent_id_fkey: time=0.028 calls=1
+ Execution Time: 7.889 ms
+(9 rows)
+
+ROLLBACK
+################ 10. CreatePost (rolled back)
+BEGIN
+                                          QUERY PLAN                                           
+-----------------------------------------------------------------------------------------------
+ Insert on post  (cost=0.00..0.01 rows=0 width=0) (actual time=3.589..3.590 rows=0.00 loops=1)
+   Buffers: shared hit=4 read=4 dirtied=2
+   I/O Timings: shared read=1.913
+   ->  Result  (cost=0.00..0.01 rows=1 width=92) (actual time=0.002..0.003 rows=1.00 loops=1)
+ Planning Time: 0.039 ms
+ Trigger for constraint post_author_id_fkey: time=0.227 calls=1
+ Execution Time: 3.843 ms
+(7 rows)
+
+ROLLBACK

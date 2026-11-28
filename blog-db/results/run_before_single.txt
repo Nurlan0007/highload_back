@@ -1,0 +1,12 @@
+step=0 before mode=single pool=NONE(16) replica=false paging=OFFSET statement_timeout=60000 ms | Java 17.0.12, 8 cores
+
+== single (concurrency 1, up to 200 calls or 60 s per operation)
+   operation                     sched     done errors dropped    done/s   mean ms    p50 ms    p95 ms    p99 ms    max ms
+   GetPost                         200      200      0       0        26     39.03     35.92     59.59     74.92    188.52
+   ListAuthorPosts                  26       26      0       0         0   2377.53   2055.30   4535.23   4946.62   4946.62
+   ListAuthorPosts page 251         77       77      0       0         1    781.15    755.81    994.73   1044.73   1044.73
+   ListComments                     45       45      0       0         1   1350.42   1251.97   1888.29   2022.96   2022.96
+   ListComments page 51             23       23      0       0         0   2630.88   2712.71   3536.06   3588.28   3588.28
+   ListReplies                      51       51      0       0         1   1216.48   1108.79   1982.44   2849.42   2849.42
+   CreatePost                      200      200      0       0        19     53.54     40.97    124.41    166.69    232.78
+   AddComment                      200      200      0       0        19     52.26     44.62     93.70    131.50    167.72

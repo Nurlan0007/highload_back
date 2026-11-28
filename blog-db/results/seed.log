@@ -1,0 +1,51 @@
+=== 01_schema
+DROP TABLE
+psql:/sql/01_schema.sql:6: NOTICE:  table "comment" does not exist, skipping
+psql:/sql/01_schema.sql:6: NOTICE:  table "post" does not exist, skipping
+psql:/sql/01_schema.sql:6: NOTICE:  table "idempotency_key" does not exist, skipping
+psql:/sql/01_schema.sql:6: NOTICE:  table "blog_user" does not exist, skipping
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+=== 02_seed
+Timing is on.
+SET
+Time: 0.597 ms
+SET
+Time: 0.255 ms
+INSERT 0 200000
+Time: 397.306 ms
+INSERT 0 17500000
+Time: 117613.096 ms (01:57.613)
+INSERT 0 7500000
+Time: 38915.370 ms (00:38.915)
+INSERT 0 5000000
+Time: 165600.708 ms (02:45.601)
+=== 03_constraints
+Timing is on.
+SET
+Time: 15.012 ms
+ALTER TABLE
+Time: 354.024 ms
+ALTER TABLE
+Time: 42434.333 ms (00:42.434)
+ALTER TABLE
+Time: 21320.121 ms (00:21.320)
+ALTER TABLE
+Time: 36.990 ms
+ALTER TABLE
+Time: 14596.819 ms (00:14.597)
+ALTER TABLE
+Time: 116427.474 ms (01:56.427)
+VACUUM
+Time: 60402.695 ms (01:00.403)
+     relname     |  total  | rows_estimate 
+-----------------+---------+---------------
+ blog_user       | 14 MB   |        200000
+ comment         | 3319 MB |      25002648
+ idempotency_key | 16 kB   |             0
+ post            | 3659 MB |       5000006
+(4 rows)
+
+Time: 70.265 ms

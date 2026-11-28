@@ -1,0 +1,32 @@
+step=1 indexes mode=mixed pool=NONE(16) replica=false paging=OFFSET statement_timeout=5000 ms | Java 17.0.12, 8 cores
+
+== mixed: 4000 reads/s + 200 writes/s, warm-up 15 s, measured 60 s, 64 worker threads
+   t=  4s queued=16173
+   t=  8s queued=32273
+   t= 12s queued=48421
+   t= 16s queued=64454
+   t= 20s queued=80383
+   t= 23s queued=96206
+   t= 27s queued=112017
+   t= 31s queued=127823
+   t= 35s queued=143606
+   t= 39s queued=159418
+   t= 43s queued=175195
+   t= 47s queued=191044
+   t= 51s queued=206863
+   t= 55s queued=222676
+   t= 59s queued=238581
+   t= 62s queued=254353
+   t= 66s queued=270156
+   t= 70s queued=286030
+   t= 74s queued=301811
+   operation                     sched     done errors dropped    done/s   mean ms    p50 ms    p95 ms    p99 ms    max ms
+   GetPost                       84191        0      0   84191         0         -       inf       inf       inf         -
+   ListAuthorPosts               71715        0      0   71715         0         -       inf       inf       inf         -
+   ListComments                  72230        0      0   72230         0         -       inf       inf       inf         -
+   ListReplies                   11990        0      0   11990         0         -       inf       inf       inf         -
+   CreatePost                     3525        0      0    3525         0         -       inf       inf       inf         -
+   AddComment                     8348        0      0    8348         0         -       inf       inf       inf         -
+   ALL reads                    240126        0      0  240126         0         -       inf       inf       inf         -
+   ALL writes                    11873        0      0   11873         0         -       inf       inf       inf         -
+   ALL                          251999        0      0  251999         0         -       inf       inf       inf         -

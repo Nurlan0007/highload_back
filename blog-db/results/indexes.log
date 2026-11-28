@@ -1,0 +1,23 @@
+Timing is on.
+SET
+Time: 4.797 ms
+CREATE INDEX
+Time: 21335.910 ms (00:21.336)
+CREATE INDEX
+Time: 47629.045 ms (00:47.629)
+CREATE INDEX
+Time: 18059.948 ms (00:18.060)
+ANALYZE
+Time: 5358.060 ms (00:05.358)
+ANALYZE
+Time: 1598.587 ms (00:01.599)
+         index         |  size  
+-----------------------+--------
+ post_pkey             | 107 MB
+ comment_pkey          | 536 MB
+ post_author_feed_idx  | 193 MB
+ comment_top_level_idx | 677 MB
+ comment_replies_idx   | 290 MB
+(5 rows)
+
+Time: 27.660 ms

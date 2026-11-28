@@ -1,0 +1,83 @@
+# SIS #3: PostgreSQL primary + streaming read replica.
+#   docker compose up -d          start both
+#   docker compose down -v        stop and DELETE all data (volumes)
+#
+# The same server settings are used for every benchmark step, so a step's gain comes from
+# the step itself (index, partitioning, replica, pool), not from a config change.
+
+x-pg-command: &pg-command
+  - "postgres"
+  - "-c"
+  - "shared_buffers=1GB"            # Postgres' own page cache (about 1/8 of the 8 GB Docker VM; two servers run)
+  - "-c"
+  - "effective_cache_size=3GB"      # planner hint: how much the OS page cache can also hold
+  - "-c"
+  - "work_mem=16MB"                 # memory per sort / hash node before spilling to disk
+  - "-c"
+  - "maintenance_work_mem=512MB"    # CREATE INDEX, VACUUM
+  - "-c"
+  - "random_page_cost=1.1"          # data is on an SSD: random reads cost almost the same as sequential
+  - "-c"
+  - "effective_io_concurrency=200"
+  - "-c"
+  - "max_connections=300"
+  - "-c"
+  - "max_wal_size=4GB"              # fewer checkpoints during the bulk load
+  - "-c"
+  - "wal_level=replica"             # write enough WAL for a streaming replica
+  - "-c"
+  - "max_wal_senders=10"
+  - "-c"
+  - "max_replication_slots=10"
+  - "-c"
+  - "hot_standby=on"                # the replica accepts read-only queries
+  - "-c"
+  - "hot_standby_feedback=on"       # long replica reads are not cancelled by VACUUM on the primary
+  - "-c"
+  - "track_io_timing=on"            # EXPLAIN (ANALYZE, BUFFERS) shows I/O time
+  - "-c"
+  - "shared_preload_libraries=pg_stat_statements"
+  - "-c"
+  - "pg_stat_statements.track=all"
+
+services:
+  pg-primary:
+    image: postgres:18
+    container_name: pg-primary
+    environment:
+      POSTGRES_USER: blog
+      POSTGRES_PASSWORD: blog
+      POSTGRES_DB: blog
+    command: *pg-command
+    ports: ["15432:5432"]
+    shm_size: 1g                    # parallel query workers use /dev/shm
+    volumes:
+      - primary-data:/var/lib/postgresql
+      - ./docker/primary-init.sh:/docker-entrypoint-initdb.d/00-replication.sh:ro
+      - ./sql:/sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "blog", "-d", "blog"]   # TCP: the temporary init server only listens on a socket
+      interval: 2s
+      retries: 60
+
+  pg-replica:
+    image: postgres:18
+    container_name: pg-replica
+    user: postgres
+    depends_on:
+      pg-primary: { condition: service_healthy }
+    environment:
+      PGDATA: /var/lib/postgresql/18/docker
+      REPL_PASSWORD: replpass
+    entrypoint: ["bash", "/replica-entrypoint.sh"]
+    command: *pg-command            # replica-entrypoint.sh runs "$@" after cloning the primary
+    ports: ["15433:5432"]
+    shm_size: 1g
+    volumes:
+      - replica-data:/var/lib/postgresql
+      - ./docker/replica-entrypoint.sh:/replica-entrypoint.sh:ro
+      - ./sql:/sql:ro
+
+volumes:
+  primary-data:
+  replica-data:
