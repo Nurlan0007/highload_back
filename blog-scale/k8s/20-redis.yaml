@@ -1,0 +1,38 @@
+# Redis as a pure cache: no persistence (a restart = an empty cache, which the app tolerates),
+# 256 MB limit, and when full evict the least recently used keys (allkeys-lru) instead of failing writes.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: blog
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: redis }
+  template:
+    metadata:
+      labels: { app: redis }
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: redis
+          image: redis:7.4-alpine
+          args: ["--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru", "--save", "", "--appendonly", "no"]
+          ports:
+            - containerPort: 6379
+          resources:
+            requests: { cpu: 200m, memory: 300Mi }
+            limits:   { memory: 400Mi }
+          readinessProbe:
+            exec: { command: ["redis-cli", "ping"] }
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: blog
+spec:
+  selector: { app: redis }
+  ports:
+    - port: 6379

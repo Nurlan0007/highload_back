@@ -1,0 +1,27 @@
+# Settings shared by the api and worker pods. Spring maps env vars to properties:
+#   BLOG_CACHE_ENABLED -> blog.cache.enabled,  BLOG_DB_PRIMARYPOOL -> blog.db.primary-pool, ...
+#
+# PostgreSQL stays OUTSIDE the cluster (the SIS #3 docker compose: primary :15432, replica :15433), like a
+# managed cloud database. host.docker.internal is the Docker Desktop host, reachable from every pod.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: blog-config
+  namespace: blog
+data:
+  DB_PRIMARY_URL: "jdbc:postgresql://host.docker.internal:15432/blog"
+  DB_REPLICA_URL: "jdbc:postgresql://host.docker.internal:15433/blog"
+  REDIS_HOST: "redis"
+  KAFKA_BOOTSTRAP: "kafka:9092"
+  BLOG_CACHE_ENABLED: "true"
+---
+# A Secret, not the ConfigMap: in a real cluster it is encrypted at rest and access to it is restricted (RBAC).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: blog-db
+  namespace: blog
+type: Opaque
+stringData:
+  DB_USER: "blog"
+  DB_PASSWORD: "blog"

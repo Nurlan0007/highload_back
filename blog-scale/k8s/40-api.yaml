@@ -1,0 +1,72 @@
+# The HTTP API: stateless, so any number of identical pods can run behind one Service.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: blog-api
+  namespace: blog
+spec:
+  replicas: 2                       # the HPA owns this number after the first apply
+  selector:
+    matchLabels: { app: blog-api }
+  strategy:
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }   # a deploy never drops below full capacity
+  template:
+    metadata:
+      labels: { app: blog-api }
+    spec:
+      enableServiceLinks: false
+      # SIGTERM -> preStop sleep 5 s (Kubernetes removes the pod from the Service endpoints meanwhile, so no new
+      # requests arrive) -> Spring graceful shutdown: stop accepting, finish in-flight requests (max 20 s) -> exit.
+      terminationGracePeriodSeconds: 40
+      containers:
+        - name: api
+          image: blog-scale:1.0
+          imagePullPolicy: Never    # local image (docker build), no registry
+          envFrom:
+            - configMapRef: { name: blog-config }
+            - secretRef: { name: blog-db }
+          env:
+            - { name: BLOG_ROLE, value: "api" }
+          ports:
+            - { name: http, containerPort: 8080 }
+            - { name: mgmt, containerPort: 8081 }   # actuator: probes + metrics
+          # requests = what the scheduler reserves and what the HPA's "70 % CPU" is measured against.
+          # NO CPU limit: a limit makes the kernel throttle (freeze) the whole JVM for the rest of each 100 ms period
+          # once the quota is used -- request threads, GC and the Redis I/O thread alike. In run 1 throttled pods
+          # missed probes and Redis timeouts. Fairness between pods comes from the requests (CPU shares).
+          # Memory: measured ~220 MiB idle; 448Mi lets 8 api pods + worker + Kafka + Redis + k6 fit on the 7.6 GiB node
+          # (640Mi did not: "Insufficient memory"). The limit stays: a leaking pod is killed, not the node.
+          resources:
+            requests: { cpu: 500m, memory: 448Mi }
+            limits:   { memory: 768Mi }
+          # All probes go to the management port 8081, not to the 200 request threads of 8080.
+          startupProbe:             # Spring needs ~10-20 s; liveness is not checked until this passes
+            httpGet: { path: /actuator/health/liveness, port: mgmt }
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 60
+          livenessProbe:            # "is the JVM alive?" -- deliberately NOT checking DB/Redis: a DB outage must
+            httpGet: { path: /actuator/health/liveness, port: mgmt }    # not make Kubernetes restart every pod.
+            periodSeconds: 10       # Killed only after 6 x 3 s timeouts in a row (~1 min): a BUSY pod is not a DEAD
+            timeoutSeconds: 3       # pod, and restarting it removes capacity exactly when it is needed (run 1 used
+            failureThreshold: 6     # the 1 s default timeout and killed pods under load).
+          readinessProbe:           # "may I get traffic?" -- false while starting and while shutting down
+            httpGet: { path: /actuator/health/readiness, port: mgmt }
+            periodSeconds: 3
+            timeoutSeconds: 2
+            failureThreshold: 2
+          lifecycle:
+            preStop:
+              exec: { command: ["sleep", "5"] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: blog-api
+  namespace: blog
+spec:
+  type: LoadBalancer                # Docker Desktop publishes it on localhost:18081
+  selector: { app: blog-api }
+  ports:
+    - port: 18081
+      targetPort: 8080

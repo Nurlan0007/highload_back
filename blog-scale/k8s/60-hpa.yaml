@@ -1,0 +1,48 @@
+# Horizontal Pod Autoscaler (needs metrics-server).
+#
+# Every 15 s: desired = ceil( current_pods * current_avg_cpu / target_cpu )
+#   e.g. 2 pods at 140 % of their 500m request, target 70 %  ->  ceil(2 * 140 / 70) = 4 pods
+#
+# behavior: scale UP fast (no waiting, up to double or +4 pods per 15 s), scale DOWN slowly (only after 60 s of
+# lower load, max -50 % per 30 s), so a short dip does not remove pods that are needed again a moment later.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: blog-api
+  namespace: blog
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: blog-api }
+  minReplicas: 2                    # two pods minimum: one pod dying never means downtime
+  maxReplicas: 8                    # connection budget: 8 x 24 DB connections (see README)
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 70 }
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      selectPolicy: Max
+      policies:
+        - { type: Percent, value: 100, periodSeconds: 15 }
+        - { type: Pods, value: 4, periodSeconds: 15 }
+    scaleDown:
+      stabilizationWindowSeconds: 60
+      policies:
+        - { type: Percent, value: 50, periodSeconds: 30 }
+---
+# Workers: more than 3 pods x 2 consumer threads = 6 would be idle (6 partitions per topic).
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: blog-worker
+  namespace: blog
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: blog-worker }
+  minReplicas: 1
+  maxReplicas: 3
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 70 }

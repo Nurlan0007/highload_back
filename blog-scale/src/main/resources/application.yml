@@ -1,0 +1,139 @@
+# One image, two roles (blog.role):
+#   api    : HTTP API. Talks to PostgreSQL + Redis only (never to Kafka), so a Kafka outage cannot break a request.
+#   worker : outbox relay (PostgreSQL -> Kafka) + Kafka consumers (comment counter, cache invalidator, notifier).
+# Every value can be overridden by an environment variable (Kubernetes ConfigMap), e.g. BLOG_CACHE_ENABLED=false.
+
+spring:
+  application:
+    name: blog-scale
+  lifecycle:
+    timeout-per-shutdown-phase: 20s       # graceful shutdown: in-flight requests get up to 20 s to finish
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: 6379
+      timeout: 250ms                      # 100 ms was too tight: on a CPU-starved node a healthy Redis GET took
+                                          # longer, the breaker opened and every read fell through to the DB (run 1)
+      connect-timeout: 200ms
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    producer:
+      acks: all                           # the broker confirms only after the write is durable
+      properties:
+        enable.idempotence: true          # producer retries do not create duplicates inside Kafka
+        linger.ms: 5                      # wait up to 5 ms to fill a batch
+        max.block.ms: 5000                # Kafka down: fail the send after 5 s instead of the default 60 s
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
+    consumer:
+      auto-offset-reset: earliest
+      enable-auto-commit: false           # offsets are committed by the listener container AFTER processing
+      max-poll-records: 500
+    listener:
+      type: batch
+      ack-mode: batch
+      concurrency: 2                      # consumer threads per listener per pod (topics have 6 partitions)
+
+server:
+  port: 8080
+  shutdown: graceful
+  tomcat:
+    threads:
+      max: 200
+    accept-count: 200
+
+management:
+  server:
+    port: 8081                            # own connector + threads: probes and /prometheus never queue behind the
+                                          # 200 request threads of port 8080 (run 1: busy pods failed liveness -> killed)
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true                     # /actuator/health/liveness and /readiness for Kubernetes
+      show-details: always
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+  observations:
+    key-values:
+      app: blog-scale
+
+blog:
+  role: api
+  db:
+    primary-url: ${DB_PRIMARY_URL:jdbc:postgresql://localhost:15432/blog}
+    replica-url: ${DB_REPLICA_URL:jdbc:postgresql://localhost:15433/blog}
+    user: ${DB_USER:blog}
+    password: ${DB_PASSWORD:blog}
+    read-from-replica: true               # reads -> streaming replica, writes -> primary (SIS #3 step 5)
+    primary-pool: 8                       # connections per pod; see README "connection budget"
+    replica-pool: 16
+    statement-timeout-ms: 2000
+  cache:
+    enabled: true
+    post-ttl: 10m
+    feed-ttl: 60s
+    comments-ttl: 30s
+  outbox:
+    poll-ms: 100
+    batch: 500
+  notifier:
+    work-ms: 2                            # simulated cost of sending one notification
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      redis:
+        register-health-indicator: true   # state visible in /actuator/health (not used by the k8s probes)
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 50
+        minimum-number-of-calls: 20
+        failure-rate-threshold: 50        # half of the last 50 calls failed -> stop calling Redis
+        slow-call-duration-threshold: 200ms # detect a DEAD Redis, not a busy CPU (50 ms opened it under load)
+        slow-call-rate-threshold: 80
+        wait-duration-in-open-state: 5s   # then let 5 trial calls through (half-open)
+        permitted-number-of-calls-in-half-open-state: 5
+        automatic-transition-from-open-to-half-open-enabled: true
+      db-read: &db-cb
+        register-health-indicator: true
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 100
+        minimum-number-of-calls: 50
+        failure-rate-threshold: 50
+        slow-call-duration-threshold: 1s
+        slow-call-rate-threshold: 80
+        wait-duration-in-open-state: 5s
+        permitted-number-of-calls-in-half-open-state: 10
+        automatic-transition-from-open-to-half-open-enabled: true
+        ignore-exceptions:                # "not found" / "bad request" are answers, not failures
+          - kz.blog.scale.core.BlogError
+          - io.github.resilience4j.bulkhead.BulkheadFullException
+      db-write: *db-cb
+  bulkhead:
+    instances:
+      db-read:
+        max-concurrent-calls: 48          # replica pool 16 + a short queue; the rest is rejected at once (503)
+        max-wait-duration: 10ms
+      db-write:
+        max-concurrent-calls: 24          # primary pool 8 + a short queue
+        max-wait-duration: 10ms
+  ratelimiter:
+    instances:
+      writes:
+        limit-for-period: 300             # per pod: 300 writes/s (NFR is 200/s for the whole system)
+        limit-refresh-period: 1s
+        timeout-duration: 0               # over the limit -> 429 immediately
+  retry:
+    configs:                              # a template: BlogService builds the "db" retry from it and adds
+      db:                                 # "retry only transient SQL errors" (BlogService.isTransient)
+        max-attempts: 3
+        wait-duration: 20ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        enable-randomized-wait: true      # jitter: retries of many clients do not arrive at the same moment
+        randomized-wait-factor: 0.5

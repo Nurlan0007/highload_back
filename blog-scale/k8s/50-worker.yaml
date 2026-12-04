@@ -1,0 +1,40 @@
+# Same image, role "worker": outbox relay + Kafka consumers. Scaled separately from the API.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: blog-worker
+  namespace: blog
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: blog-worker }
+  template:
+    metadata:
+      labels: { app: blog-worker }
+    spec:
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 40   # consumers finish the current batch and commit offsets before exit
+      containers:
+        - name: worker
+          image: blog-scale:1.0
+          imagePullPolicy: Never
+          envFrom:
+            - configMapRef: { name: blog-config }
+            - secretRef: { name: blog-db }
+          env:
+            - { name: BLOG_ROLE, value: "worker" }
+          ports:
+            - { name: mgmt, containerPort: 8081 }   # actuator (the worker serves no API traffic)
+          resources:                # measured ~250 MiB; no CPU limit (see 40-api.yaml)
+            requests: { cpu: 250m, memory: 384Mi }
+            limits:   { memory: 640Mi }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: mgmt }
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: mgmt }
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
