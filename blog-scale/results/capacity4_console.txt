@@ -1,0 +1,17 @@
+== k6-capacity4 started 01:30:49; monitoring every 5 s
+# capacity4
+
+duration 390 s, 389990 requests = 1000 req/s achieved, dropped iterations (k6 had no free VU) 39772, 503 45, 429 0, other errors 0
+
+| op | requests | p50 ms | p95 ms | p99 ms | max ms | errors |
+|---|---:|---:|---:|---:|---:|---:|
+| get_post | 122790 | 27.13 | 216.62 | 394.03 | 3656.54 | 0.01 % |
+| feed | 104677 | 32.08 | 236.25 | 439.08 | 3283.14 | 0.01 % |
+| comments | 105188 | 28.67 | 223.12 | 399.93 | 2967.47 | 0.02 % |
+| replies | 17286 | 30.90 | 179.27 | 338.10 | 4168.55 | 0.00 % |
+| create_post | 11902 | 27.37 | 170.07 | 360.02 | 4239.76 | 0.00 % |
+| add_comment | 28147 | 28.31 | 180.27 | 349.53 | 3528.44 | 0.00 % |
+| ALL reads | 349941 | 29.26 | 223.21 | 407.03 | 4168.55 |  |
+| ALL writes | 40049 | 28.01 | 176.77 | 354.51 | 4239.76 |  |
+| ALL | 389990 | 29.10 | 218.64 | 402.34 | 4239.76 | 0.01 % |
+saved results/capacity4_timeline.png

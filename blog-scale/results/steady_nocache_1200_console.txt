@@ -1,0 +1,17 @@
+== k6-steady-nocache started 14:32:16; monitoring every 5 s
+# steady_nocache
+
+duration 181 s, 155231 requests = 859 req/s achieved, dropped iterations (k6 had no free VU) 68039, 503 23819, 429 0, other errors 0
+
+| op | requests | p50 ms | p95 ms | p99 ms | max ms | errors |
+|---|---:|---:|---:|---:|---:|---:|
+| get_post | 50523 | 370.90 | 1341.43 | 2135.67 | 17458.47 | 16.41 % |
+| feed | 43488 | 383.44 | 1356.51 | 2123.73 | 7018.29 | 16.25 % |
+| comments | 43183 | 378.58 | 1371.31 | 2127.73 | 6470.87 | 16.81 % |
+| replies | 7276 | 388.23 | 1381.66 | 2187.23 | 6061.72 | 16.33 % |
+| create_post | 3271 | 392.93 | 1465.13 | 2377.33 | 3731.39 | 0.12 % |
+| add_comment | 7490 | 412.73 | 1556.07 | 2405.85 | 5333.74 | 0.15 % |
+| ALL reads | 144470 | 377.47 | 1357.33 | 2135.23 | 17458.47 |  |
+| ALL writes | 10761 | 405.67 | 1535.03 | 2405.35 | 5333.74 |  |
+| ALL | 155231 | 379.34 | 1368.15 | 2159.45 | 17458.47 | 15.34 % |
+saved results/steady_nocache_timeline.png

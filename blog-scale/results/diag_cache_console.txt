@@ -1,0 +1,17 @@
+== k6-diag-cache started 14:52:46; monitoring every 5 s
+# diag_cache
+
+duration 60 s, 17856 requests = 298 req/s achieved, dropped iterations (k6 had no free VU) 1099, 503 448, 429 0, other errors 0
+
+| op | requests | p50 ms | p95 ms | p99 ms | max ms | errors |
+|---|---:|---:|---:|---:|---:|---:|
+| get_post | 5943 | 32.83 | 2091.99 | 7311.46 | 9766.91 | 2.69 % |
+| feed | 5129 | 36.53 | 2329.43 | 7304.26 | 9705.09 | 2.87 % |
+| comments | 5017 | 32.15 | 2557.89 | 7764.32 | 10196.69 | 2.63 % |
+| replies | 813 | 25.96 | 795.16 | 1740.46 | 3854.67 | 1.11 % |
+| create_post | 293 | 38.15 | 826.15 | 2056.83 | 3155.58 | 0.00 % |
+| add_comment | 661 | 43.39 | 1068.65 | 2218.90 | 3778.83 | 0.00 % |
+| ALL reads | 16902 | 33.46 | 2109.46 | 7391.00 | 10196.69 |  |
+| ALL writes | 954 | 42.50 | 970.99 | 2228.54 | 3778.83 |  |
+| ALL | 17856 | 33.97 | 1995.57 | 7314.84 | 10196.69 | 2.51 % |
+saved results/diag_cache_timeline.png

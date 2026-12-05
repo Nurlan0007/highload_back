@@ -27,7 +27,9 @@ import time
 OUT = sys.argv[1]
 JOB = sys.argv[2] if len(sys.argv) > 2 else None
 NS = "blog"
-LINE = re.compile(r'^(\w+)\{([^}]*)\} ([0-9.eE+-]+|NaN)$')
+# labels up to the LAST "} " -- label values contain braces themselves (uri="/v1/posts/{id}"); a [^}]* pattern
+# silently skipped every templated endpoint and counted only POST /v1/posts (bug in the first runs)
+LINE = re.compile(r'^(\w+)\{(.*)\} ([0-9.eE+-]+|NaN)$')
 
 
 def sh(*cmd, timeout=20):

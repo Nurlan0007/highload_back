@@ -1,0 +1,17 @@
+== k6-steady-cache started 14:25:41; monitoring every 5 s
+# steady_cache
+
+duration 182 s, 115307 requests = 635 req/s achieved, dropped iterations (k6 had no free VU) 111892, 503 28207, 429 0, other errors 0
+
+| op | requests | p50 ms | p95 ms | p99 ms | max ms | errors |
+|---|---:|---:|---:|---:|---:|---:|
+| get_post | 36576 | 855.72 | 3030.97 | 5183.32 | 13714.83 | 26.84 % |
+| feed | 31494 | 870.19 | 3046.09 | 5241.53 | 13828.35 | 26.92 % |
+| comments | 31282 | 871.31 | 3051.05 | 5316.46 | 14164.84 | 27.19 % |
+| replies | 5087 | 830.57 | 3104.18 | 5272.33 | 13516.93 | 27.38 % |
+| create_post | 3205 | 805.21 | 2877.76 | 4718.58 | 10443.63 | 0.12 % |
+| add_comment | 7663 | 830.90 | 2841.13 | 4464.68 | 11090.12 | 0.12 % |
+| ALL reads | 104439 | 863.94 | 3043.09 | 5257.33 | 14164.84 |  |
+| ALL writes | 10868 | 825.27 | 2855.67 | 4607.95 | 11090.12 |  |
+| ALL | 115307 | 860.84 | 3028.75 | 5186.02 | 14164.84 | 24.46 % |
+saved results/steady_cache_timeline.png

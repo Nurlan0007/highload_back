@@ -1,0 +1,6 @@
+ERROR:  integer out of range
+consistency before (mismatched, checked): 
+t=60 redis down
+t=120 redis back
+t=150 kafka down
+t=210 kafka back

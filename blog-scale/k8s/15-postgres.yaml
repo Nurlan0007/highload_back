@@ -1,0 +1,29 @@
+# PostgreSQL lives OUTSIDE the cluster (the SIS #3 docker compose), like a managed cloud database. These Services
+# have NO selector: Kubernetes does not pick pods for them; EndpointSlices say where the database is, and the app
+# connects to the stable names pg-primary:5432 / pg-replica:5432.
+#
+# The EndpointSlices are written by scripts/deploy.sh, which reads the containers' IPs on the compose network
+# (docker inspect) -- they can change when compose recreates the containers. Paths measured from a pod (pgbench,
+# 32 clients, SELECT 1) and why this one:
+#   host.docker.internal:15432   5 345 round trips/s, 6.0 ms  Docker Desktop's user-space proxy: capped the WHOLE
+#                                                             cluster at ~5.3k DB round trips/s (first load tests)
+#   Service -> node IP:15432     timeout                      double NAT: kube-proxy rewrites to the node port, the
+#                                                             kernel NATs a connection once, Docker's rewrite never runs
+#   Service -> container IP:5432 36 855 round trips/s, 0.9 ms one NAT (kube-proxy), no user-space proxy
+apiVersion: v1
+kind: Service
+metadata:
+  name: pg-primary
+  namespace: blog
+spec:
+  ports:
+    - { name: postgres, port: 5432, targetPort: 5432 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pg-replica
+  namespace: blog
+spec:
+  ports:
+    - { name: postgres, port: 5432, targetPort: 5432 }

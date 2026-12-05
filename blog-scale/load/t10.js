@@ -5,7 +5,7 @@
 // runs out of VUs), not as a politely lower request rate (coordinated omission).
 //
 // MODE=steady : READ_RPS reads/s + WRITE_RPS writes/s for DURATION
-// MODE=ramp   : reads 500 -> 4000 -> 8000 -> 1000 /s in stages (watch the HPA react), writes constant
+// MODE=ramp   : reads LOW -> MID -> PEAK -> LOW /s in stages (watch the HPA react), writes constant
 //
 // Ids come from the seed formulas (blog-db/sql/02_seed.sql), so no setup queries are needed.
 import http from 'k6/http';
@@ -37,18 +37,30 @@ const hotPostNo = () => POSTS - Math.floor(Math.random() * HOT_POSTS);
 const anyPostNo = () => (Math.random() < HOT ? hotPostNo() : rnd(POSTS));
 const anyAuthor = () => (Math.random() < HOT ? rnd(1000) : rnd(USERS));
 
-const readScenario = MODE === 'ramp'
+// MODE=steps : capacity test -- reads 500, 1000, 1500, 2000, 3000, 4000 /s for STEP each (finds the knee)
+const STEP = __ENV.STEP || '60s';
+const stepsScenario = {
+  executor: 'ramping-arrival-rate', exec: 'read', startRate: 500, timeUnit: '1s',
+  preAllocatedVUs: 200, maxVUs: 1500,
+  stages: [500, 1000, 1500, 2000, 3000, 4000].flatMap((r) => [{ target: r, duration: '5s' }, { target: r, duration: STEP }]),
+};
+
+const LOW = Number(__ENV.LOW || 300), MID = Number(__ENV.MID || 1200), PEAK = Number(__ENV.PEAK || 2000);
+
+const readScenario = MODE === 'steps' ? stepsScenario : MODE === 'ramp'
   ? {
-      executor: 'ramping-arrival-rate', exec: 'read', startRate: 500, timeUnit: '1s',
+      // LOW -> MID -> PEAK -> LOW reads/s. Defaults sized to the measured capacity of this 8-vCPU machine (~1.6k req/s,
+      // see capacity4), so the HPA has something to react to without the whole node collapsing.
+      executor: 'ramping-arrival-rate', exec: 'read', startRate: LOW, timeUnit: '1s',
       preAllocatedVUs: 200, maxVUs: 1500,
       stages: [
-        { target: 1000, duration: '1m' },
-        { target: 4000, duration: '2m' },
-        { target: 4000, duration: '4m' },
-        { target: 8000, duration: '2m' },
-        { target: 8000, duration: '3m' },
-        { target: 1000, duration: '1m' },
-        { target: 1000, duration: '2m' },
+        { target: LOW, duration: '1m' },
+        { target: MID, duration: '2m' },
+        { target: MID, duration: '4m' },
+        { target: PEAK, duration: '1m' },
+        { target: PEAK, duration: '3m' },
+        { target: LOW, duration: '1m' },
+        { target: LOW, duration: '3m' },
       ],
     }
   : {
@@ -56,7 +68,8 @@ const readScenario = MODE === 'ramp'
       preAllocatedVUs: 200, maxVUs: 1500,
     };
 
-const writeDuration = MODE === 'ramp' ? '15m' : DURATION;
+const stepSec = parseInt(STEP, 10);
+const writeDuration = MODE === 'ramp' ? '15m' : MODE === 'steps' ? `${6 * (stepSec + 5)}s` : DURATION;
 
 const OPS = ['get_post', 'feed', 'comments', 'replies', 'create_post', 'add_comment'];
 const thresholds = {

@@ -1,0 +1,5 @@
+t_s,event
+60,redis down
+120,redis back
+150,kafka down
+210,kafka back

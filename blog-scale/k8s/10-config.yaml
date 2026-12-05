@@ -1,16 +1,15 @@
 # Settings shared by the api and worker pods. Spring maps env vars to properties:
 #   BLOG_CACHE_ENABLED -> blog.cache.enabled,  BLOG_DB_PRIMARYPOOL -> blog.db.primary-pool, ...
 #
-# PostgreSQL stays OUTSIDE the cluster (the SIS #3 docker compose: primary :15432, replica :15433), like a
-# managed cloud database. host.docker.internal is the Docker Desktop host, reachable from every pod.
+# PostgreSQL stays OUTSIDE the cluster; pg-primary / pg-replica are the selector-less Services of 15-postgres.yaml.
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: blog-config
   namespace: blog
 data:
-  DB_PRIMARY_URL: "jdbc:postgresql://host.docker.internal:15432/blog"
-  DB_REPLICA_URL: "jdbc:postgresql://host.docker.internal:15433/blog"
+  DB_PRIMARY_URL: "jdbc:postgresql://pg-primary:5432/blog"
+  DB_REPLICA_URL: "jdbc:postgresql://pg-replica:5432/blog"
   REDIS_HOST: "redis"
   KAFKA_BOOTSTRAP: "kafka:9092"
   BLOG_CACHE_ENABLED: "true"

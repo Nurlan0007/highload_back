@@ -1,0 +1,7 @@
+# steady_cache
+
+duration 180 s, 142498 requests = 791 req/s achieved, dropped iterations (k6 had no free VU) 9062, 503 8284, 429 0, other errors 0
+# steady_nocache
+
+duration 180 s, 150190 requests = 834 req/s achieved, dropped iterations (k6 had no free VU) 1413, 503 0, 429 0, other errors 0
+cache re-enabled

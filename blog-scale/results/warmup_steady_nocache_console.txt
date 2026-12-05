@@ -1,0 +1,17 @@
+== k6-warmup-steady-nocache started 14:45:48; monitoring every 5 s
+# warmup_steady_nocache
+
+duration 60 s, 29269 requests = 487 req/s achieved, dropped iterations (k6 had no free VU) 2300, 503 2510, 429 0, other errors 0
+
+| op | requests | p50 ms | p95 ms | p99 ms | max ms | errors |
+|---|---:|---:|---:|---:|---:|---:|
+| get_post | 9765 | 366.91 | 2946.79 | 5908.63 | 13375.78 | 9.20 % |
+| feed | 8388 | 388.53 | 2968.45 | 5877.91 | 13704.80 | 8.81 % |
+| comments | 8210 | 380.44 | 3071.69 | 6534.77 | 13053.19 | 9.16 % |
+| replies | 1353 | 371.90 | 2778.23 | 4817.68 | 12094.10 | 8.94 % |
+| create_post | 443 | 476.43 | 3205.26 | 4585.50 | 7521.90 | 0.00 % |
+| add_comment | 1110 | 433.14 | 3254.93 | 4684.04 | 9402.66 | 0.00 % |
+| ALL reads | 27716 | 376.87 | 2967.27 | 6066.32 | 13704.80 |  |
+| ALL writes | 1553 | 447.40 | 3247.79 | 4704.20 | 9402.66 |  |
+| ALL | 29269 | 379.81 | 2989.08 | 5939.71 | 13704.80 | 8.58 % |
+saved results/warmup_steady_nocache_timeline.png
